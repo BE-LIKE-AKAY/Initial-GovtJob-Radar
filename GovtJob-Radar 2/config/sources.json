@@ -1,0 +1,79 @@
+{
+  "sources": [
+    {
+      "name": "UPSC",
+      "url": "https://upsc.gov.in/whats-new",
+      "kind": "html"
+    },
+    {
+      "name": "SSC",
+      "url": "https://ssc.gov.in/",
+      "kind": "html"
+    },
+    {
+      "name": "IBPS",
+      "url": "https://www.ibps.in/",
+      "kind": "html"
+    },
+    {
+      "name": "SBI Careers",
+      "url": "https://sbi.co.in/web/careers/current-openings",
+      "kind": "html"
+    },
+    {
+      "name": "Railway Recruitment Boards",
+      "url": "https://indianrailways.gov.in/",
+      "kind": "html"
+    },
+    {
+      "name": "Employment News",
+      "url": "https://www.employmentnews.gov.in/",
+      "kind": "html"
+    },
+    {
+      "name": "ISRO Careers",
+      "url": "https://www.isro.gov.in/Careers.html",
+      "kind": "html"
+    },
+    {
+      "name": "DRDO",
+      "url": "https://www.drdo.gov.in/careers",
+      "kind": "html"
+    },
+    {
+      "name": "NTA",
+      "url": "https://www.nta.ac.in/",
+      "kind": "html"
+    },
+    {
+      "name": "NIELIT",
+      "url": "https://nielit.gov.in/recruitments",
+      "kind": "html"
+    },
+    {
+      "name": "NIC",
+      "url": "https://www.nic.in/",
+      "kind": "html"
+    },
+    {
+      "name": "Rajasthan RSSB",
+      "url": "https://rssb.rajasthan.gov.in/",
+      "kind": "html"
+    },
+    {
+      "name": "RPSC",
+      "url": "https://rpsc.rajasthan.gov.in/",
+      "kind": "html"
+    },
+    {
+      "name": "India Post",
+      "url": "https://indiapost.gov.in/",
+      "kind": "html"
+    },
+    {
+      "name": "AIIMS Exams",
+      "url": "https://aiimsexams.ac.in/",
+      "kind": "html"
+    }
+  ]
+}
