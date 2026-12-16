@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "last_scan": null,
+    "scan_frequency": "Every 6 hours",
+    "coverage": "India",
+    "profile": {
+      "category": "SC",
+      "education": "B.Tech CSE",
+      "age_range": "26\u201330",
+      "employment": "Permanent / regular"
+    },
+    "sources": [],
+    "notice": "Run the GitHub Actions workflow to populate official recruitment links."
+  },
+  "jobs": []
+}
