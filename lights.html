@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Altroz XZ/XZ+ • NEXUS BCM v2.0</title>
+  <style>
+    :root {
+      --bg: #050811;
+      --panel: rgba(15, 23, 42, 0.86);
+      --panel-2: #0b1224;
+      --border: rgba(56, 189, 248, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --blue: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --violet: #a855f7;
+    }
+    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 16px; color: var(--text);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(34, 211, 238, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 10%, rgba(168, 85, 247, 0.14), transparent 45%),
+        var(--bg);
+    }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 rgba(34, 197, 94, 0); transition: 0.25s; }
+    .pulse-dot.live { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 9px 13px; border-radius: 10px; font-weight: 600; font-size: 0.84rem; cursor: pointer;
+      transition: 0.15s transform, 0.15s border-color, 0.15s background;
+    }
+    button:hover:not(:disabled) { border-color: var(--cyan); transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-cyan { background: linear-gradient(135deg, #22d3ee, #3b82f6); color: #04101d; border: none; }
+    .btn-warn { border-color: rgba(245, 158, 11, 0.5); color: var(--amber); }
+    .btn-danger { border-color: rgba(239, 68, 68, 0.55); color: var(--red); background: rgba(239, 68, 68, 0.1); }
+    .pill { padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; border: 1px solid var(--border); background: rgba(2, 6, 23, 0.7); }
+    .pill.ok { color: var(--green); border-color: rgba(34, 197, 94, 0.5); }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .card {
+      grid-column: span 6; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; backdrop-filter: blur(10px);
+    }
+    .card.span-4 { grid-column: span 4; }
+    .card.span-8 { grid-column: span 8; }
+    .card.span-12 { grid-column: span 12; }
+    @media (max-width: 980px) { .card, .card.span-4, .card.span-8 { grid-column: span 12; } }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .card-hdr h2 { margin: 0; font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); }
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+    .kpi { background: var(--panel-2); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 12px; padding: 11px; }
+    .kpi .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .kpi .val { font-size: 1.35rem; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    canvas { width: 100%; height: 84px; background: #020617; border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; display: block; }
+    .blueprint-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    svg.car { width: 100%; max-width: 520px; height: auto; filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.08)); }
+    .zone-on { filter: drop-shadow(0 0 10px currentColor); opacity: 1 !important; }
+    .scenes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .lights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 9px; }
+    .light-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+      padding: 11px; border-radius: 12px; text-align: left;
+    }
+    .light-btn .did { font-family: monospace; font-size: 0.72rem; color: var(--muted); }
+    .light-btn.active { border-color: var(--cyan); background: rgba(34, 211, 238, 0.14); box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.16); }
+    .light-btn.hazard.active { border-color: var(--amber); background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    input, select, textarea {
+      background: #020617; color: var(--text); border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px; padding: 9px 11px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.82rem;
+    }
+    input.grow, textarea.grow { flex: 1; min-width: 180px; }
+    textarea { width: 100%; min-height: 76px; resize: vertical; }
+    .log {
+      background: #020617; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px;
+      padding: 10px; height: 210px; overflow-y: auto; font-family: ui-monospace, monospace;
+      font-size: 0.76rem; line-height: 1.45; color: #7dd3fc; white-space: pre-wrap;
+    }
+    .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+    .switch input { accent-color: var(--cyan); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span id="pulseDot" class="pulse-dot"></span>
+    <div>
+      <h1>Altroz XZ/XZ+ • NEXUS BCM</h1>
+      <div class="sub">2021 BS-VI • ISO 15765-4 CAN (500k) • BLE GATT + UDS Lab</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <span id="connPill" class="pill">OFFLINE</span>
+    <label class="switch"><input type="checkbox" id="chkWriteLock" checked /> Write Lock</label>
+    <label class="switch"><input type="checkbox" id="chkAutoReconnect" checked /> Auto-Reconnect</label>
+    <button id="btnConnect" class="btn-cyan">Connect BLE</button>
+    <button id="btnDemo">Demo Mode</button>
+    <button id="btnExport">Export Log</button>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- Telemetry & Sparklines -->
+  <section class="card span-4">
+    <div class="card-hdr">
+      <h2>Telemetry Stream</h2>
+      <button id="btnPoll" disabled>Start Poll</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Battery</div><div class="val" id="kVolt">-- V</div></div>
+      <div class="kpi"><div class="lbl">Speed</div><div class="val" id="kSpeed">-- km/h</div></div>
+      <div class="kpi"><div class="lbl">RPM</div><div class="val" id="kRpm">--</div></div>
+      <div class="kpi"><div class="lbl">Coolant</div><div class="val" id="kTemp">-- °C</div></div>
+    </div>
+    <canvas id="sparkCanvas" width="440" height="84"></canvas>
+    <div class="sub" style="margin-top:6px;">Cyan: RPM trend • Amber: Voltage trend</div>
+  </section>
+
+  <!-- Interactive Blueprint + Lighting Matrix -->
+  <section class="card span-8">
+    <div class="card-hdr">
+      <h2>Lighting Matrix &amp; Scenes</h2>
+      <div class="toolbar">
+        <button id="btnStopSeq" class="btn-warn" disabled>Stop Sequence</button>
+      </div>
+    </div>
+    <div class="scenes">
+      <button onclick="runScene('welcome')">Welcome Sweep</button>
+      <button onclick="runScene('night')">Night Cruise</button>
+      <button onclick="runScene('stealth')">All Off</button>
+      <button class="btn-warn" onclick="runScene('hazard')">Hazard Pulse</button>
+    </div>
+    <div class="blueprint-wrap" style="margin-bottom:12px;">
+      <svg class="car" viewBox="0 0 520 140" role="img" aria-label="Altroz lighting zone diagram">
+        <rect x="48" y="26" width="424" height="88" rx="34" fill="#0b1224" stroke="#334155" stroke-width="2" />
+        <rect x="145" y="38" width="215" height="64" rx="18" fill="#0f172a" stroke="#475569" stroke-width="1.5" />
+        <!-- Zones -->
+        <rect id="z-drl" x="42" y="34" width="14" height="22" rx="4" fill="#22d3ee" color="#22d3ee" opacity="0.22" />
+        <rect id="z-drl2" x="42" y="84" width="14" height="22" rx="4" fill="#22d3ee" color="#22d3ee" opacity="0.22" />
+        <circle id="z-lowbeam" cx="72" cy="46" r="9" fill="#38bdf8" color="#38bdf8" opacity="0.22" />
+        <circle id="z-lowbeam2" cx="72" cy="94" r="9" fill="#38bdf8" color="#38bdf8" opacity="0.22" />
+        <circle id="z-highbeam" cx="94" cy="56" r="7" fill="#e0f2fe" color="#e0f2fe" opacity="0.22" />
+        <circle id="z-highbeam2" cx="94" cy="84" r="7" fill="#e0f2fe" color="#e0f2fe" opacity="0.22" />
+        <rect id="z-fogfront" x="56" y="62" width="10" height="16" rx="3" fill="#a855f7" color="#a855f7" opacity="0.22" />
+        <rect id="z-fogrear" x="462" y="62" width="10" height="16" rx="3" fill="#ef4444" color="#ef4444" opacity="0.22" />
+        <rect id="z-hazard" x="458" y="34" width="14" height="18" rx="4" fill="#f59e0b" color="#f59e0b" opacity="0.22" />
+        <rect id="z-hazard2" x="458" y="88" width="14" height="18" rx="4" fill="#f59e0b" color="#f59e0b" opacity="0.22" />
+        <rect id="z-cabin" x="215" y="54" width="76" height="32" rx="8" fill="#fef08a" color="#fef08a" opacity="0.18" />
+        <rect id="z-boot" x="392" y="52" width="38" height="36" rx="7" fill="#22c55e" color="#22c55e" opacity="0.18" />
+      </svg>
+    </div>
+    <div id="lightsGrid" class="lights-grid"></div>
+  </section>
+
+  <!-- BCM Locks, UDS Sessions & DID Mapping -->
+  <section class="card">
+    <div class="card-hdr"><h2>BCM Security &amp; Locks</h2></div>
+    <div class="row">
+      <button onclick="sendUds('LOCK', '2F F0 10 03 01')">Lock Doors</button>
+      <button onclick="sendUds('UNLOCK', '2F F0 10 03 00')">Unlock Doors</button>
+      <button onclick="sendUds('EXT_SESSION', '10 03')">UDS 10 03</button>
+      <button onclick="sendUds('DEF_SESSION', '10 01')">UDS 10 01</button>
+      <label class="switch"><input type="checkbox" id="chkKeepAlive" /> Tester Present (3E 00)</label>
+    </div>
+    <div class="row">
+      <input id="inpHeader" class="grow" value="7E0" placeholder="BCM Header (e.g. 740 / 7E0)" />
+      <button onclick="saveConfig()">Apply ATSH</button>
+      <button onclick="sendUds('DTC_03', '03')">Read DTC</button>
+      <button class="btn-danger" onclick="clearDtc()">Clear DTC</button>
+    </div>
+    <div id="dtcBox" class="sub">DTC status: idle</div>
+  </section>
+
+  <!-- Custom Sequence & DID Scanner -->
+  <section class="card">
+    <div class="card-hdr"><h2>Choreo Sequencer &amp; DID Sweep</h2></div>
+    <textarea id="seqJson">[
+  {"cmd":"2F F0 01 03 01","wait":350},
+  {"cmd":"2F F0 02 03 01","wait":350},
+  {"cmd":"2F F0 01 03 00","wait":350}
+]</textarea>
+    <div class="row" style="margin-top:8px;">
+      <button onclick="runCustomSequence()">Run Sequence</button>
+      <input id="sweepStart" style="width:92px" value="F001" />
+      <input id="sweepEnd" style="width:92px" value="F008" />
+      <button onclick="sweepDids()">Sweep DIDs</button>
+    </div>
+  </section>
+
+  <!-- Console -->
+  <section class="card span-12">
+    <div class="card-hdr">
+      <h2>BLE / CAN Flight Console</h2>
+      <button onclick="clearLog()">Clear</button>
+    </div>
+    <div class="row">
+      <input id="cmdBox" class="grow" placeholder="AT / OBD / UDS hex (e.g. ATRV, 010C, 22F190)" />
+      <button class="btn-cyan" onclick="sendManual()">Transmit</button>
+    </div>
+    <div id="logBox" class="log">NEXUS v2.0 ready. Use Demo Mode or Connect BLE (Bluefy on iOS).</div>
+  </section>
+</div>
+
+<script>
+  const BLE_PROFILES = [
+    { service: '0000ffe0-0000-1000-8000-00805f9b34fb', rx: '0000ffe1-0000-1000-8000-00805f9b34fb', tx: '0000ffe1-0000-1000-8000-00805f9b34fb' },
+    { service: '0000fff0-0000-1000-8000-00805f9b34fb', rx: '0000fff1-0000-1000-8000-00805f9b34fb', tx: '0000fff2-0000-1000-8000-00805f9b34fb' },
+    { service: '000018f0-0000-1000-8000-00805f9b34fb', rx: '00002af0-0000-1000-8000-00805f9b34fb', tx: '00002af1-0000-1000-8000-00805f9b34fb' }
+  ];
+
+  const LIGHTS = [
+    { id: 'drl',      label: 'DRL / Pos',  did: 'F001', on: '2F F0 01 03 01', off: '2F F0 01 03 00', zones: ['z-drl','z-drl2'] },
+    { id: 'lowbeam',  label: 'Low Beam',   did: 'F002', on: '2F F0 02 03 01', off: '2F F0 02 03 00', zones: ['z-lowbeam','z-lowbeam2'] },
+    { id: 'highbeam', label: 'High Beam',  did: 'F003', on: '2F F0 03 03 01', off: '2F F0 03 03 00', zones: ['z-highbeam','z-highbeam2'] },
+    { id: 'fogfront', label: 'Front Fog',  did: 'F004', on: '2F F0 04 03 01', off: '2F F0 04 03 00', zones: ['z-fogfront'] },
+    { id: 'fogrear',  label: 'Rear Fog',   did: 'F005', on: '2F F0 05 03 01', off: '2F F0 05 03 00', zones: ['z-fogrear'] },
+    { id: 'hazard',   label: 'Hazards',    did: 'F006', on: '2F F0 06 03 01', off: '2F F0 06 03 00', zones: ['z-hazard','z-hazard2'], hazard: true },
+    { id: 'cabin',    label: 'Cabin Dome', did: 'F007', on: '2F F0 07 03 01', off: '2F F0 07 03 00', zones: ['z-cabin'] },
+    { id: 'boot',     label: 'Boot Lamp',  did: 'F008', on: '2F F0 08 03 01', off: '2F F0 08 03 00', zones: ['z-boot'] }
+  ];
+
+  const state = {
+    device: null, tx: null, rx: null, buf: '', demo: false,
+    pollTimer: null, keepAliveTimer: null, seqAbort: false,
+    rpmHist: [], voltHist: [], logs: [], lightOn: {}
+  };
+  const enc = new TextEncoder(), dec = new TextDecoder();
+
+  const logBox = document.getElementById('logBox');
+  function log(dir, msg) {
+    const entry = { ts: new Date().toISOString(), dir, msg };
+    state.logs.push(entry);
+    logBox.textContent += `\n[${entry.ts.slice(11,19)}] ${dir} ${msg}`;
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+  function clearLog() { state.logs = []; logBox.textContent = 'Log cleared.'; }
+
+  function setOnline(label, ok) {
+    document.getElementById('connPill').textContent = label;
+    document.getElementById('connPill').className = 'pill' + (ok ? ' ok' : '');
+    document.getElementById('pulseDot').className = 'pulse-dot' + (ok ? ' live' : '');
+    document.getElementById('btnPoll').disabled = !ok;
+  }
+
+  function renderLights() {
+    const grid = document.getElementById('lightsGrid');
+    grid.innerHTML = '';
+    LIGHTS.forEach(l => {
+      const btn = document.createElement('button');
+      btn.className = 'light-btn' + (l.hazard ? ' hazard' : '') + (state.lightOn[l.id] ? ' active' : '');
+      btn.innerHTML = `<span>${l.label}</span><span class="did">DID ${l.did} • ${state.lightOn[l.id] ? 'ON' : 'OFF'}</span>`;
+      btn.onclick = () => setLight(l.id, !state.lightOn[l.id]);
+      grid.appendChild(btn);
+      l.zones.forEach(z => {
+        const el = document.getElementById(z);
+        if (el) el.classList.toggle('zone-on', !!state.lightOn[l.id]);
+      });
+    });
+  }
+
+  async function setLight(id, on) {
+    const l = LIGHTS.find(x => x.id === id);
+    if (!l) return;
+    if (document.getElementById('chkWriteLock').checked && !state.demo) {
+      log('WARN', `Write Lock active — blocked ${l.label} (${on ? l.on : l.off})`);
+      return;
+    }
+    state.lightOn[id] = on;
+    renderLights();
+    await rawSend(on ? l.on : l.off);
+  }
+
+  async function rawSend(cmd) {
+    log('TX>', cmd);
+    if (state.demo) {
+      setTimeout(() => onRx(cmd === 'ATRV' ? '12.7V' : '6F ' + cmd.replace(/\s+/g,'')), 90);
+      return;
+    }
+    if (!state.tx) { log('ERR', 'Not connected.'); return; }
+    await state.tx.writeValue(enc.encode(cmd + '\r'));
+  }
+
+  function onRx(raw) {
+    const clean = raw.replace(/>/g,'').trim();
+    if (!clean) return;
+    log('RX<', clean);
+    if (clean.endsWith('V')) {
+      const v = parseFloat(clean);
+      if (!isNaN(v)) {
+        document.getElementById('kVolt').textContent = `${v.toFixed(1)} V`;
+        pushHist(state.voltHist, v);
+      }
+    }
+    if (clean.startsWith('410D')) {
+      const s = parseInt(clean.slice(4,6), 16);
+      if (!isNaN(s)) document.getElementById('kSpeed').textContent = `${s} km/h`;
+    }
+    if (clean.startsWith('410C')) {
+      const r = Math.round(((parseInt(clean.slice(4,6),16)*256) + parseInt(clean.slice(6,8),16)) / 4);
+      if (!isNaN(r)) {
+        document.getElementById('kRpm').textContent = `${r}`;
+        pushHist(state.rpmHist, r);
+      }
+    }
+    if (clean.startsWith('4105')) {
+      const t = parseInt(clean.slice(4,6), 16) - 40;
+      if (!isNaN(t)) document.getElementById('kTemp').textContent = `${t} °C`;
+    }
+    if (clean.startsWith('43')) document.getElementById('dtcBox').textContent = `DTC frame: ${clean}`;
+    drawSpark();
+  }
+
+  function pushHist(arr, val) { arr.push(val); if (arr.length > 48) arr.shift(); }
+  function drawSpark() {
+    const c = document.getElementById('sparkCanvas'), ctx = c.getContext('2d');
+    ctx.clearRect(0,0,c.width,c.height);
+    const plot = (arr, color, min, max) => {
+      if (arr.length < 2) return;
+      ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2;
+      arr.forEach((v, i) => {
+        const x = (i / (arr.length - 1)) * c.width;
+        const y = c.height - ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * (c.height - 12) - 6;
+        i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+    };
+    plot(state.rpmHist, '#22d3ee', 500, 6500);
+    plot(state.voltHist, '#f59e0b', 11.0, 15.0);
+  }
+
+  document.getElementById('btnConnect').onclick = async () => {
+    if (!navigator.bluetooth) {
+      alert('Web Bluetooth unavailable here. On iOS, open this page in Bluefy.');
+      return;
+    }
+    try {
+      state.demo = false;
+      state.device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: BLE_PROFILES.map(p => p.service)
+      });
+      state.device.addEventListener('gattserverdisconnected', () => {
+        setOnline('RECONNECTING', false);
+        if (document.getElementById('chkAutoReconnect').checked && state.device) {
+          setTimeout(() => connectGatt(), 1200);
+        }
+      });
+      await connectGatt();
+    } catch (e) { log('ERR', e.message); }
+  };
+
+  async function connectGatt() {
+    const server = await state.device.gatt.connect();
+    for (const p of BLE_PROFILES) {
+      try {
+        const svc = await server.getPrimaryService(p.service);
+        state.rx = await svc.getCharacteristic(p.rx);
+        state.tx = await svc.getCharacteristic(p.tx);
+        break;
+      } catch (_) {}
+    }
+    await state.rx.startNotifications();
+    state.rx.addEventListener('characteristicvaluechanged', e => {
+      state.buf += dec.decode(e.target.value);
+      if (state.buf.includes('>')) {
+        state.buf.split('>').forEach(part => onRx(part));
+        state.buf = '';
+      }
+    });
+    setOnline('BLE LIVE', true);
+    for (const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATSP6']) {
+      await rawSend(c);
+      await new Promise(r => setTimeout(r, 220));
+    }
+  }
+
+  document.getElementById('btnDemo').onclick = () => {
+    state.demo = true;
+    setOnline('DEMO LIVE', true);
+    let tick = 0;
+    clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(() => {
+      tick++;
+      onRx((12.4 + Math.sin(tick/4)*0.3).toFixed(1) + 'V');
+      onRx('410C' + (Math.round((850 + Math.sin(tick/3)*240)*4)).toString(16).padStart(4,'0').toUpperCase());
+      onRx('410D' + Math.max(0, Math.round(Math.sin(tick/8)*45)).toString(16).padStart(2,'0').toUpperCase());
+      onRx('4105' + (88 + 40).toString(16).toUpperCase());
+    }, 650);
+  };
+
+  document.getElementById('btnPoll').onclick = (e) => {
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; e.target.textContent = 'Start Poll'; return; }
+    e.target.textContent = 'Stop Poll';
+    const pids = ['ATRV','010D','010C','0105']; let i = 0;
+    state.pollTimer = setInterval(() => rawSend(pids[i++ % pids.length]), 550);
+  };
+
+  document.getElementById('chkKeepAlive').onchange = (e) => {
+    clearInterval(state.keepAliveTimer);
+    if (e.target.checked) state.keepAliveTimer = setInterval(() => rawSend('3E 00'), 2500);
+  };
+
+  async function runScene(name) {
+    if (name === 'stealth') {
+      LIGHTS.forEach(l => state.lightOn[l.id] = false);
+      renderLights();
+      await rawSend('2F F0 00 03 00');
+      return;
+    }
+    if (name === 'night') {
+      await setLight('drl', true); await setLight('lowbeam', true); await setLight('cabin', true);
+      return;
+    }
+    if (name === 'welcome') {
+      for (const id of ['drl','lowbeam','cabin','boot']) { await setLight(id, true); await new Promise(r => setTimeout(r, 240)); }
+      return;
+    }
+    if (name === 'hazard') {
+      state.seqAbort = false;
+      document.getElementById('btnStopSeq').disabled = false;
+      for (let i = 0; i < 6 && !state.seqAbort; i++) {
+        await setLight('hazard', i % 2 === 0);
+        await new Promise(r => setTimeout(r, 450));
+      }
+      document.getElementById('btnStopSeq').disabled = true;
+    }
+  }
+
+  document.getElementById('btnStopSeq').onclick = () => { state.seqAbort = true; };
+
+  async function runCustomSequence() {
+    let steps;
+    try { steps = JSON.parse(document.getElementById('seqJson').value); } catch (e) { log('ERR', 'Invalid JSON'); return; }
+    state.seqAbort = false;
+    document.getElementById('btnStopSeq').disabled = false;
+    for (const s of steps) {
+      if (state.seqAbort) break;
+      await sendUds('SEQ', s.cmd);
+      await new Promise(r => setTimeout(r, s.wait || 300));
+    }
+    document.getElementById('btnStopSeq').disabled = true;
+  }
+
+  async function sweepDids() {
+    const start = parseInt(document.getElementById('sweepStart').value, 16);
+    const end = parseInt(document.getElementById('sweepEnd').value, 16);
+    if (isNaN(start) || isNaN(end) || end < start || end - start > 32) {
+      log('WARN', 'Sweep range must be hex and at most 32 DIDs.');
+      return;
+    }
+    for (let d = start; d <= end; d++) {
+      const hex = d.toString(16).toUpperCase().padStart(4, '0');
+      await rawSend(`22 ${hex.slice(0,2)} ${hex.slice(2,4)}`);
+      await new Promise(r => setTimeout(r, 220));
+    }
+  }
+
+  async function sendUds(label, hex) {
+    if (hex.startsWith('2F') && document.getElementById('chkWriteLock').checked && !state.demo) {
+      log('WARN', `Write Lock active — blocked ${label}`);
+      return;
+    }
+    await rawSend(hex);
+  }
+
+  function clearDtc() { if (confirm('Clear DTCs (Mode 04)?')) rawSend('04'); }
+  function saveConfig() {
+    const h = document.getElementById('inpHeader').value.trim().toUpperCase();
+    localStorage.setItem('altroz_bcm_hdr', h);
+    rawSend(`ATSH${h}`);
+  }
+  function sendManual() {
+    const v = document.getElementById('cmdBox').value.trim().toUpperCase();
+    if (v) rawSend(v);
+  }
+  document.getElementById('btnExport').onclick = () => {
+    const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `altroz-bcm-flight-${Date.now()}.json`;
+    a.click();
+  };
+
+  const savedHdr = localStorage.getItem('altroz_bcm_hdr');
+  if (savedHdr) document.getElementById('inpHeader').value = savedHdr;
+  renderLights();
+</script>
+</body>
+</html>
