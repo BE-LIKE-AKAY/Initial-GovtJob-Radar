@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen: lighting &amp; BCM console</title>
+<style>
+:root{--bg:#050912;--ed:rgba(90,210,255,.22);--cy:#38e8ff;--vi:#8b7bff;--am:#ffb454;--ok:#4dffb0;--bad:#ff5470;--tx:#e6f2ff;--mut:#7f95b5;--num:Bahnschrift,"DIN Alternate","Arial Narrow",ui-sans-serif,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--tx);font:14px/1.45 ui-sans-serif,system-ui,"Segoe UI",sans-serif;background:radial-gradient(900px 480px at 78% -8%,#14407a55,transparent),radial-gradient(700px 420px at 0 100%,#3b1d7a33,transparent),var(--bg)}
+button,input,textarea{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:14px 20px}
+h1{margin:0 auto 0 0;font:300 26px var(--num);letter-spacing:.14em}
+h1 small{font-size:12px;letter-spacing:.04em;color:var(--mut);margin-left:10px}
+button{background:#0b1a33;border:1px solid var(--ed);border-radius:3px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--cy);box-shadow:0 0 10px #38e8ff33}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button:disabled{opacity:.35;cursor:not-allowed}
+.go{background:var(--cy);color:#00222b;border-color:var(--cy);font-weight:600}
+.bad{border-color:var(--bad);color:var(--bad)}
+#il{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 20px;padding:10px 16px;border:1px solid var(--ed);border-left:4px solid var(--bad);background:#0a1426cc}
+#il.ok{border-left-color:var(--ok);box-shadow:-6px 0 18px -8px var(--ok)}
+#gate{flex:1;min-width:200px}
+.sw{display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:600}
+.sw input{appearance:none;width:38px;height:20px;border-radius:10px;background:#16264a;border:1px solid var(--ed);position:relative;margin:0;cursor:pointer}
+.sw input:before{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mut);transition:.2s}
+.sw input:checked{border-color:var(--cy)}
+.sw input:checked:before{left:20px;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;padding:16px 20px 28px}
+section{position:relative;background:#0a1426b3;backdrop-filter:blur(6px);border:1px solid var(--ed);padding:16px}
+section:before,section:after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--cy)}
+section:before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+section:after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+h2{margin:0 0 10px;font:400 15px var(--num);letter-spacing:.12em;color:var(--cy)}
+h2.t{margin-top:18px}
+.wide{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.mut{color:var(--mut);font-size:13px}
+.pill{padding:2px 10px;border:1px solid var(--ed);border-radius:99px;color:var(--mut);font-size:13px}
+.pill.on{color:#00222b;background:var(--cy);border-color:var(--cy)}
+button.tog[aria-pressed=true]{border-color:var(--cy);background:#38e8ff22;box-shadow:0 0 12px #38e8ff55 inset}
+#car{display:block;width:100%;max-height:440px}
+[data-z]{fill:var(--c);opacity:.15;transition:opacity .25s}
+[data-z].on{opacity:1;filter:drop-shadow(0 0 6px var(--c))}
+[data-z].act{cursor:pointer}
+[data-z].act:not(.on):hover{opacity:.45}
+.bm{opacity:0;filter:blur(5px);transition:opacity .25s}
+.on .bm{opacity:.4}
+#gs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gg{width:100%}
+.gg circle{fill:none;stroke-width:9;stroke-linecap:round}
+.tr{stroke:#14274a}
+.vl{stroke:var(--cy);filter:drop-shadow(0 0 4px var(--cy));transition:stroke-dasharray .4s}
+#grpm{stroke:var(--vi);filter:drop-shadow(0 0 4px var(--vi))}
+.gg text{fill:var(--tx);font:300 34px var(--num)}
+.gg .u{font-size:11px;fill:var(--mut)}
+.bl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:8px 0}
+.bl span{color:var(--mut);font-size:13px}
+.bl b{font:400 15px var(--num)}
+.bar{grid-column:1/-1;height:5px;background:#12203a;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--vi),var(--cy));transition:width .4s}
+#cv{display:block;width:100%;height:80px;margin-top:10px;border-top:1px solid var(--ed)}
+pre{white-space:pre-wrap;margin:6px 0;min-height:2.6em}
+textarea,#raw{width:100%;background:#060d1b;border:1px solid var(--ed);border-radius:3px;padding:8px}
+textarea{min-height:220px;font:12px/1.4 ui-monospace,Consolas,monospace}
+#raw{flex:1;min-width:150px;width:auto}
+#log{height:190px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;background:#060d1b;padding:8px;white-space:pre-wrap}
+#log .e{color:var(--bad)}#log .w{color:var(--am)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>LUMEN<small>lighting &amp; BCM console</small></h1>
+  <span id="vin" class="mut"></span><span id="lnk" class="mut"></span><span id="st" class="mut">Disconnected</span>
+  <button id="bConn" class="go">Connect ELM327 (BLE)</button>
+  <button id="bDemo">Demo mode</button>
+  <button id="bDis" disabled>Disconnect</button>
+</header>
+<div id="il">
+  <label class="sw"><input type="checkbox" id="arm">Arm actuation</label>
+  <span id="gate">Not connected</span>
+  <span id="msg" class="mut"></span>
+  <button id="bRel" class="bad">Release all (Esc)</button>
+</div>
+<main>
+<section>
+  <h2>Vehicle lighting <span id="pn" class="mut"></span></h2>
+  <svg id="car" viewBox="0 -90 240 510" role="img" aria-label="Top view of the car. Lit areas show which lights are on; tap a lit-able area to switch that light.">
+    <path d="M120 24C168 24 190 62 190 134V362C190 382 178 394 160 394H80C62 394 50 382 50 362V134C50 62 72 24 120 24Z" fill="#0b1830" stroke="#38e8ff66" stroke-width="2"/>
+    <path d="M82 128C104 118 136 118 158 128L168 172H72Z" fill="#12305a"/>
+    <rect x="74" y="176" width="92" height="100" rx="12" fill="#0e2144"/>
+    <path d="M74 282H166L158 334C136 342 104 342 82 334Z" fill="#12305a"/>
+    <ellipse cx="42" cy="150" rx="8" ry="5" fill="#0b1830" stroke="#38e8ff66"/><ellipse cx="198" cy="150" rx="8" ry="5" fill="#0b1830" stroke="#38e8ff66"/>
+    <g data-z="low" style="--c:#d8f1ff"><ellipse cx="80" cy="46" rx="15" ry="7"/><ellipse cx="160" cy="46" rx="15" ry="7"/><polygon class="bm" points="68,40 92,40 116,-70 44,-70"/><polygon class="bm" points="148,40 172,40 196,-70 124,-70"/></g>
+    <g data-z="high" style="--c:#7fb8ff"><ellipse cx="102" cy="54" rx="7" ry="4"/><ellipse cx="138" cy="54" rx="7" ry="4"/><polygon class="bm" points="96,50 108,50 118,-90 86,-90"/><polygon class="bm" points="132,50 144,50 154,-90 122,-90"/></g>
+    <g data-z="drl" style="--c:#fff"><rect x="62" y="62" width="36" height="3" rx="1.5"/><rect x="142" y="62" width="36" height="3" rx="1.5"/></g>
+    <g data-z="fogF" style="--c:#ffe9a8"><rect x="66" y="84" width="16" height="6" rx="3"/><rect x="158" y="84" width="16" height="6" rx="3"/><polygon class="bm" points="66,86 82,86 92,20 52,20"/><polygon class="bm" points="158,86 174,86 188,20 148,20"/></g>
+    <g data-z="indL" style="--c:#ffb454"><rect x="54" y="76" width="9" height="18" rx="3"/><rect x="54" y="366" width="9" height="14" rx="3"/></g>
+    <g data-z="indR" style="--c:#ffb454"><rect x="177" y="76" width="9" height="18" rx="3"/><rect x="177" y="366" width="9" height="14" rx="3"/></g>
+    <g data-z="tail" style="--c:#ff3b5c"><rect x="60" y="376" width="30" height="8" rx="3"/><rect x="150" y="376" width="30" height="8" rx="3"/></g>
+    <g data-z="brake" style="--c:#ff3b5c"><rect x="96" y="384" width="48" height="5" rx="2.5"/><rect x="66" y="364" width="24" height="6" rx="3"/><rect x="150" y="364" width="24" height="6" rx="3"/></g>
+    <g data-z="rev" style="--c:#fff"><rect x="98" y="366" width="10" height="6" rx="2"/><rect x="132" y="366" width="10" height="6" rx="2"/></g>
+    <g data-z="fogR" style="--c:#ff9a3b"><rect x="114" y="372" width="12" height="6" rx="3"/></g>
+    <g data-z="lock" style="--c:#4dffb0"><rect x="108" y="214" width="24" height="18" rx="3"/><path d="M113 214v-6a7 7 0 0 1 14 0v6" fill="none" stroke="var(--c)" stroke-width="3"/></g>
+  </svg>
+  <div class="row" id="lStat"></div>
+  <div class="row" id="lAct"></div>
+  <div class="row"><button id="bBulb">Bulb check</button></div>
+  <h2 class="t">Door locks</h2>
+  <div class="row" id="dAct"></div>
+  <p class="mut">Lights hold until switched off and auto-release on a timer. Door commands ask for confirmation. Both work only while parked.</p>
+</section>
+<section>
+  <h2>Instruments</h2>
+  <div id="gs"></div><div id="bars"></div>
+  <canvas id="cv" width="640" height="90" aria-label="Recent engine speed and vehicle speed"></canvas>
+</section>
+<section>
+  <h2>Diagnostics (read-only)</h2>
+  <div class="row"><button id="bEng">Engine codes</button><button id="bBcm">BCM codes</button><button id="bVinB">Read VIN</button></div>
+  <pre id="dtc" class="mut">Nothing read yet.</pre>
+  <div class="row"><input id="raw" placeholder="Read request, e.g. 22F190" aria-label="Raw read request"><button id="bRaw">Send</button></div>
+  <p class="mut">Console allows services 01-03, 06, 07, 09, 0A, 10 01, 10 03, 19, 22 and 3E only.</p>
+</section>
+<section class="wide">
+  <h2>Vehicle profile</h2>
+  <textarea id="prof" spellcheck="false" aria-label="Vehicle profile JSON"></textarea>
+  <div class="row"><button id="bApply" class="go">Apply profile</button><button id="bExpP">Export profile</button></div>
+  <p class="mut">bcm.tx / bcm.rx are your body control module's 11-bit CAN IDs. status entries are 22xxxx reads: byte is the index in the reply (0 = the 62 byte) and mask is the bit to test. actuators: <b>toggle</b> holds a state until released (on and off must be 2F or 31 requests); <b>pulse</b> sends once (doors). zone links an entry to the car diagram (space-separated): low, high, drl, fogF, fogR, indL, indR, tail, brake, rev, lock. Take real values from your model's service information; never guess them.</p>
+</section>
+<section class="wide">
+  <h2>Adapter log</h2>
+  <div class="row"><label class="mut"><input type="checkbox" id="vb"> Show raw traffic</label><button id="bExpL">Export log</button></div>
+  <div id="log" role="log"></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const H=s=>String(s||'').replace(/\s/g,'').toUpperCase(),h2=n=>n.toString(16).padStart(2,'0').toUpperCase(),hexs=b=>b.map(h2).join(' ');
+const SVC=[0xfff0,0xffe0,0x18f0,'6e400001-b5a3-f393-e0a9-e50e24dcca9e'],ARC=254.5;
+const PIDS=[
+ {id:'spd',q:'010D',f:a=>a,max:240,core:1},
+ {id:'rpm',q:'010C',f:(a,b)=>Math.round((a*256+b)/4),max:8000,core:1},
+ {id:'vlt',q:'0142',f:(a,b)=>+((a*256+b)/1000).toFixed(1),lo:9,max:16,core:1,bar:1,n:'Battery V'},
+ {id:'clt',q:'0105',f:a=>a-40,lo:-40,max:130,bar:1,n:'Coolant °C'},
+ {id:'ld',q:'0104',f:a=>Math.round(a*100/255),max:100,bar:1,n:'Engine load %'},
+ {id:'thr',q:'0111',f:a=>Math.round(a*100/255),max:100,bar:1,n:'Throttle %'},
+ {id:'iat',q:'010F',f:a=>a-40,lo:-40,max:80,bar:1,n:'Intake air °C'},
+ {id:'fu',q:'012F',f:a=>Math.round(a*100/255),max:100,bar:1,n:'Fuel level %'}];
+const DEMO={name:"SIMULATOR ONLY: fake IDs, replace with your vehicle's",simOnly:true,bcm:{tx:"7A0",rx:"7A8"},session:"1003",maxSeconds:8,
+ status:[
+  {label:"Low beam",zone:"low",req:"22F101",byte:3,mask:"01"},{label:"High beam",zone:"high",req:"22F101",byte:3,mask:"02"},
+  {label:"Hazards",zone:"indL indR",req:"22F101",byte:3,mask:"04"},{label:"Front fog",zone:"fogF",req:"22F101",byte:3,mask:"08"},
+  {label:"Tail lamps",zone:"tail",req:"22F101",byte:3,mask:"10"}],
+ actuators:[
+  {label:"Low beam",zone:"low",type:"toggle",on:"2FF0010301",off:"2FF00100"},
+  {label:"High beam",zone:"high",type:"toggle",on:"2FF0020301",off:"2FF00200"},
+  {label:"Hazards",zone:"indL indR",type:"toggle",on:"2FF0030301",off:"2FF00300"},
+  {label:"Front fog",zone:"fogF",type:"toggle",on:"2FF0040301",off:"2FF00400"},
+  {label:"Tail lamps",zone:"tail",type:"toggle",on:"2FF0050301",off:"2FF00500"},
+  {label:"Lock doors",type:"pulse",on:"3101F0A1"},{label:"Unlock doors",type:"pulse",on:"3101F0A2"}]};
+
+let P,dev,send,buf='',waiter=null,live=false,demo=false,cur='',session=false,speed=null,speedAt=0,volt=null,simBits=0,bulbRun=false,lat=0,errs=0,q=Promise.resolve();
+const active=new Map(),sup=new Set(),hist={spd:[],rpm:[]},lock=f=>(q=q.then(f,f));
+
+function log(t,c=''){if(c==='t'&&!$('#vb').checked)return;const L=$('#log'),d=document.createElement('div');d.className=c;d.textContent=new Date().toLocaleTimeString()+'  '+t;L.append(d);while(L.childNodes.length>300)L.firstChild.remove();L.scrollTop=L.scrollHeight}
+const note=m=>{$('#msg').textContent=m;log(m,'w')};
+const dl=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),999)};
+const zl=(z,on)=>(z||'').split(' ').forEach(k=>k&&document.querySelectorAll('[data-z="'+k+'"]').forEach(e=>e.classList.toggle('on',on)));
+
+/* ---- simulator (demo mode) ---- */
+function sim(c){const u=c.toUpperCase(),n=Math.random();
+ if(u==='ATZ')return'ELM327 v1.5 (sim)';if(u.startsWith('AT'))return'OK';
+ if(u==='0100')return'41 00 BE 3F A8 13';if(u==='0120')return'41 20 00 02 00 01';if(u==='0140')return'41 40 40 00 00 00';
+ if(u==='010D')return'41 0D 00';
+ if(u==='010C'){const r=(750+Math.floor(n*60))*4;return'41 0C '+h2(r>>8)+' '+h2(r&255)}
+ if(u==='0142'){const m=14000+Math.floor(n*200);return'41 42 '+h2(m>>8)+' '+h2(m&255)}
+ if(u==='0105')return'41 05 5A';if(u==='0104')return'41 04 33';if(u==='0111')return'41 11 1A';if(u==='010F')return'41 0F 46';if(u==='012F')return'41 2F 99';
+ if(u==='0902')return'49 02 01 '+[...'SIM1ULATOR0VIN001'].map(x=>h2(x.charCodeAt(0))).join(' ');
+ if(u==='03')return'43 00';if(u==='1003')return'50 03 00 32 01 F4';if(u==='1001')return'50 01';if(u==='3E00')return'7E 00';
+ if(u==='1902FF')return'59 02 FF B1 23 45 09';
+ if(u.startsWith('22F1'))return'62 '+u.slice(2,4)+' '+u.slice(4,6)+' '+h2(simBits);
+ if(u.startsWith('2FF00')){const k=parseInt(u[5],16)-1;simBits=u.slice(6,8)==='03'?simBits|1<<k:simBits&~(1<<k);return'6F '+u.slice(2,4)+' '+u.slice(4,6)+' 03'}
+ if(u.startsWith('31'))return'71 01 '+u.slice(4,8);
+ return'NO DATA'}
+
+/* ---- ELM327 transport ---- */
+async function ble(){
+ dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+ dev.addEventListener('gattserverdisconnected',()=>{note('Adapter disconnected; the car returns lights to normal on its own');drop()});
+ const srv=await dev.gatt.connect();let nt,wr;
+ for(const s of await srv.getPrimaryServices()){let n,w;
+  for(const c of await s.getCharacteristics()){const p=c.properties;if(!n&&(p.notify||p.indicate))n=c;if(!w&&(p.write||p.writeWithoutResponse))w=c}
+  if(n&&w){nt=n;wr=w;break}}
+ if(!nt)throw Error('No UART-style BLE service found on this device');
+ await nt.startNotifications();
+ nt.addEventListener('characteristicvaluechanged',e=>onData(new TextDecoder().decode(e.target.value)));
+ send=async t=>{const d=new TextEncoder().encode(t+'\r');
+  for(let i=0;i<d.length;i+=20){const k=d.slice(i,i+20);
+   if(wr.properties.writeWithoutResponse)await wr.writeValueWithoutResponse(k);else await wr.writeValueWithResponse(k)}}}
+function onData(t){buf+=t;if(buf.includes('>')){const r=buf.split('>')[0];buf='';const w=waiter;waiter=null;w&&w(r)}}
+function cmd(c,ms=4000){return new Promise(res=>{
+ buf='';log('> '+c,'t');const t0=performance.now();
+ const to=setTimeout(()=>{waiter=null;errs++;log('Timeout: '+c,'e');res({lines:[],err:'TIMEOUT'})},ms);
+ waiter=r=>{clearTimeout(to);const d=performance.now()-t0;lat=lat?lat*.8+d*.2:d;
+  const lines=r.split(/[\r\n]+/).map(s=>s.trim()).filter(s=>s&&s!==c);
+  const err=lines.find(l=>/ERROR|NO DATA|UNABLE|STOPPED|^\?$/.test(l))||'';
+  if(err)errs++;log('< '+(lines.join(' | ')||'(empty)'),err?'e':'t');res({lines,err})};
+ if(demo)setTimeout(()=>{buf=sim(c)+'\r\r>';onData('')},25);
+ else send(c).catch(e=>{clearTimeout(to);waiter=null;res({lines:[],err:e.message})})})}
+function bytes(lines){
+ let l=lines.filter(x=>/^([0-9A-F]:)?\s*[0-9A-F\s]+$/.test(x));
+ if(l.length>1&&/^[0-9A-F]{3}$/.test(l[0]))l.shift();
+ return(l.map(x=>x.replace(/^[0-9A-F]:/,'').replace(/[^0-9A-F]/g,'')).join('').match(/../g)||[]).map(x=>parseInt(x,16))}
+async function useEngine(){if(cur!=='E'){await cmd('ATSH7DF');await cmd('ATAR');cur='E'}}
+const uds=hex=>lock(async()=>{
+ if(cur!=='B'){await cmd('ATSH'+P.bcm.tx);await cmd('ATCRA'+P.bcm.rx);cur='B'}
+ const r=await cmd(hex),b=bytes(r.lines);
+ return{b,err:r.err||(b[0]===0x7F?'NRC '+h2(b[2]||0):'')}});
+const eng=hex=>lock(async()=>{await useEngine();const x=await cmd(hex,8000);return{b:bytes(x.lines),err:x.err}});
+async function detect(){sup.clear();
+ for(const[o,b0]of[['0100',0],['0120',32],['0140',64]]){const r=await cmd(o,20000),b=bytes(r.lines);if(b[0]!==0x41)break;
+  const m=((b[2]<<24)|(b[3]<<16)|(b[4]<<8)|b[5])>>>0;
+  for(let i=0;i<32;i++)if(m&(1<<(31-i)))sup.add(b0+i+1);
+  if(!(m&1))break}}
+
+/* ---- profile ---- */
+function validate(p){
+ if(!/^[0-9A-F]{3}$/i.test(p.bcm?.tx)||!/^[0-9A-F]{3}$/i.test(p.bcm?.rx))throw Error('bcm.tx and bcm.rx must be 3-digit hex CAN IDs');
+ for(const s of p.status||[]){s.req=H(s.req);if(!/^22[0-9A-F]{4}$/.test(s.req))throw Error('status.req must be a 22xxxx read')}
+ for(const a of p.actuators||[]){
+  if(!['toggle','pulse'].includes(a.type))throw Error(a.label+': type must be toggle or pulse');
+  a.on=H(a.on);a.off=H(a.off);
+  for(const k of a.type==='toggle'?['on','off']:['on'])if(!/^(2F|31)([0-9A-F]{2})+$/.test(a[k]))throw Error(a.label+': '+k+' must be a 2F or 31 request');
+  if(a.off&&!/^(2F|31)([0-9A-F]{2})+$/.test(a.off))throw Error(a.label+': off must be a 2F or 31 request')}
+ p.maxSeconds=Math.min(30,Math.max(1,+p.maxSeconds||8));return p}
+function render(){
+ $('#pn').textContent=P.name||'';
+ ['#lStat','#lAct','#dAct'].forEach(i=>$(i).innerHTML='');
+ (P.status||[]).forEach((s,i)=>{const e=document.createElement('span');e.className='pill';e.id='s'+i;e.textContent=s.label;$('#lStat').append(e)});
+ (P.actuators||[]).forEach((a,i)=>{const b=document.createElement('button');b.textContent=a.label;b.id='a'+i;
+  if(a.type==='toggle'){b.className='tog';b.setAttribute('aria-pressed','false');b.onclick=()=>toggle(i);$('#lAct').append(b)}
+  else{b.onclick=()=>pulse(i);$('#dAct').append(b)}});
+ document.querySelectorAll('[data-z]').forEach(e=>{e.classList.remove('on');
+  const i=(P.actuators||[]).findIndex(a=>a.type==='toggle'&&(a.zone||'').split(' ').includes(e.dataset.z));
+  e.classList.toggle('act',i>=0);e.onclick=i>=0?()=>toggle(i):null});
+ refreshGate()}
+
+/* ---- safety interlock ---- */
+function gateOK(){
+ if(!live)return'Not connected';
+ if(!$('#arm').checked)return'Locked: switch on "Arm actuation" to enable';
+ if(P.simOnly&&!demo)return'Locked: simulator-only profile, load your vehicle profile';
+ if(volt!==null&&volt<11.5)return'Locked: battery below 11.5 V';
+ if(speed!==0||Date.now()-speedAt>3000)return'Locked: speed 0 km/h not confirmed';
+ return''}
+function refreshGate(){const g=gateOK();
+ $('#il').classList.toggle('ok',!g);
+ $('#gate').textContent=g||'Interlock clear: vehicle stopped, battery good, actuation armed';
+ document.querySelectorAll('#lAct button,#dAct button,#bBulb').forEach(b=>b.disabled=!!g&&b.getAttribute('aria-pressed')!=='true'&&!(b.id==='bBulb'&&bulbRun))}
+
+/* ---- actuation ---- */
+async function toggle(i){
+ const a=P.actuators[i];
+ if(active.has(i))return release(i,'released');
+ const g=gateOK();if(g)return note(g);
+ if(!session){const s=await uds(H(P.session||'1003'));if(s.err)return note('Diagnostic session refused: '+s.err);session=true}
+ const r=await uds(a.on);if(r.err)return note(a.label+' refused by the car: '+r.err);
+ $('#a'+i).setAttribute('aria-pressed','true');zl(a.zone,true);
+ active.set(i,setTimeout(()=>release(i,'auto-released after '+P.maxSeconds+' s'),P.maxSeconds*1000));
+ note(a.label+' on')}
+async function release(i,why){
+ const a=P.actuators[i];clearTimeout(active.get(i));active.delete(i);
+ $('#a'+i)?.setAttribute('aria-pressed','false');zl(a.zone,false);
+ if(a.off)await uds(a.off);
+ if(!active.size&&session){await uds('1001');session=false}
+ note(a.label+' '+why);refreshGate()}
+const releaseAll=why=>{bulbRun=false;return Promise.all([...active.keys()].map(i=>release(i,why)))};
+async function pulse(i){
+ const a=P.actuators[i],g=gateOK();if(g)return note(g);
+ if(!confirm('Send "'+a.label+'" to the vehicle?'))return;
+ const s=await uds(H(P.session||'1003'));if(s.err)return note('Diagnostic session refused: '+s.err);
+ const r=await uds(a.on);
+ if(a.off){await sleep(600);await uds(a.off)}
+ await uds('1001');note(a.label+(r.err?' refused by the car: '+r.err:' sent'))}
+async function bulb(){
+ if(bulbRun){bulbRun=false;return}
+ const g=gateOK();if(g)return note(g);
+ bulbRun=true;$('#bBulb').textContent='Stop bulb check';
+ for(const[i,a]of P.actuators.entries()){if(a.type!=='toggle')continue;if(!bulbRun||gateOK())break;
+  await toggle(i);await sleep(2200);if(active.has(i))await release(i,'checked')}
+ bulbRun=false;$('#bBulb').textContent='Bulb check';note('Bulb check finished');refreshGate()}
+setInterval(()=>{if(active.size&&live)uds('3E00').catch(()=>{})},2000);
+
+/* ---- instruments ---- */
+const gauge=(id,u)=>`<svg class="gg" viewBox="0 0 140 140" role="img" aria-label="${u}"><circle class="tr" cx="70" cy="70" r="54" stroke-dasharray="254.5 400" transform="rotate(135 70 70)"/><circle id="g${id}" class="vl" cx="70" cy="70" r="54" stroke-dasharray="0 400" transform="rotate(135 70 70)"/><text id="${id}" x="70" y="78" text-anchor="middle">–</text><text class="u" x="70" y="98" text-anchor="middle">${u}</text></svg>`;
+$('#gs').innerHTML=gauge('spd','km/h')+gauge('rpm','rpm');
+$('#bars').innerHTML=PIDS.filter(p=>p.bar).map(p=>`<div class="bl"><span>${p.n}</span><b id="${p.id}">–</b><div class="bar"><i id="b_${p.id}"></i></div></div>`).join('');
+function show(p,v){$('#'+p.id).textContent=v;
+ if(p.id==='spd'){speed=v;speedAt=Date.now()}
+ if(p.id==='vlt'){volt=v;$('#b_vlt').style.background=v<11.8?'var(--bad)':''}
+ if(p.bar)$('#b_'+p.id).style.width=Math.max(0,Math.min(100,(v-(p.lo||0))/(p.max-(p.lo||0))*100))+'%';
+ else $('#g'+p.id).setAttribute('stroke-dasharray',Math.min(1,v/p.max)*ARC+' 400');
+ if(hist[p.id]){hist[p.id].push(v);if(hist[p.id].length>120)hist[p.id].shift()}}
+function spark(){const c=$('#cv'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
+ [['rpm',8000,'#8b7bff'],['spd',240,'#38e8ff']].forEach(([k,m,col])=>{x.beginPath();const d=hist[k];
+  d.forEach((v,i)=>{const X=w-(d.length-1-i)*w/119,Y=h-4-Math.min(1,v/m)*(h-8);i?x.lineTo(X,Y):x.moveTo(X,Y)});
+  x.strokeStyle=col;x.lineWidth=2;x.stroke()})}
+
+/* ---- polling ---- */
+async function readStatus(){
+ if(!(P.status||[]).length||(P.simOnly&&!demo))return;
+ for(const[i,s]of P.status.entries()){const r=await uds(s.req),v=r.b[s.byte??3],on=!r.err&&v!==undefined&&!!(v&parseInt(s.mask||'FF',16));
+  $('#s'+i)?.classList.toggle('on',on);zl(s.zone,on)}}
+async function loop(){let n=0;
+ while(live){
+  try{
+   await lock(async()=>{await useEngine();
+    for(const p of PIDS){const id=parseInt(p.q.slice(2),16);if(!p.core&&(n%3||!sup.has(id)))continue;
+     const r=await cmd(p.q),b=bytes(r.lines);
+     if(b[0]===0x41&&b[1]===id)show(p,p.f(b[2],b[3]))}});
+   if(active.size&&(speed!==0||(volt!==null&&volt<11.5)))releaseAll('released: vehicle moving or battery low');
+   if(n%2===0)await readStatus();
+   n++;spark();$('#lnk').textContent='Link '+Math.round(lat)+' ms, '+errs+' errors';
+  }catch(e){log(e.message,'e')}
+  refreshGate();await sleep(500)}}
+
+/* ---- diagnostics ---- */
+const dtc3=(a,b)=>('PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16)+h2(b)).toUpperCase();
+async function readDTC(bcm){
+ const out=$('#dtc');out.textContent='Reading…';
+ const r=bcm?await uds('1902FF'):await eng('03');
+ if(r.err)return out.textContent='No answer: '+r.err;
+ const l=[];
+ if(bcm){if(r.b[0]!==0x59)return out.textContent='Unexpected reply: '+hexs(r.b);
+  for(let i=3;i+3<r.b.length;i+=4)l.push(dtc3(r.b[i],r.b[i+1])+'-'+h2(r.b[i+2])+'  (status '+h2(r.b[i+3])+')')}
+ else{let d=r.b.slice(1);if(d.length%2)d=d.slice(1);
+  for(let i=0;i<d.length;i+=2)if(d[i]||d[i+1])l.push(dtc3(d[i],d[i+1]))}
+ out.textContent=l.length?l.join('\n'):'No stored trouble codes reported.'}
+async function readVin(){
+ const r=await eng('0902'),s=r.b.slice(3).filter(c=>c>47&&c<91).map(c=>String.fromCharCode(c)).join('');
+ $('#vin').textContent=s?'VIN '+s:'';$('#dtc').textContent=s?'VIN '+s:'VIN not available from this vehicle'}
+
+/* ---- session control ---- */
+async function start(){
+ $('#bConn').disabled=$('#bDemo').disabled=true;$('#bDis').disabled=false;
+ $('#st').textContent=demo?'Demo (simulated adapter)':'Linked: '+(dev.name||'adapter');
+ cur='';buf='';lat=0;errs=0;
+ for(const c of['ATZ','ATE0','ATL0','ATS0','ATH0','ATCAF1','ATSP0'])await cmd(c,c==='ATZ'?6000:3000);
+ await detect();
+ if(!sup.size)note('Vehicle not answering: switch the ignition on and reconnect');
+ if(P.simOnly&&!demo)note('The loaded profile is simulator-only, so actuation stays locked until you load your own');
+ live=true;loop()}
+function drop(){
+ live=false;speed=null;volt=null;cur='';session=false;bulbRun=false;active.forEach(clearTimeout);active.clear();
+ $('#st').textContent='Disconnected';$('#bDis').disabled=true;$('#bConn').disabled=$('#bDemo').disabled=false;$('#bBulb').textContent='Bulb check';
+ document.querySelectorAll('button.tog').forEach(b=>b.setAttribute('aria-pressed','false'));
+ document.querySelectorAll('[data-z]').forEach(e=>e.classList.remove('on'));
+ try{dev?.gatt?.connected&&dev.gatt.disconnect()}catch{}
+ demo=false;refreshGate()}
+
+$('#bConn').onclick=async()=>{try{
+ if(!navigator.bluetooth)throw Error('Web Bluetooth is unavailable. Use Chrome or Edge over HTTPS or localhost (on iPhone use the Bluefy browser).');
+ demo=false;await ble();await start()}catch(e){note(e.message);drop()}};
+$('#bDemo').onclick=()=>{demo=true;start()};
+$('#bDis').onclick=async()=>{await releaseAll('released: disconnecting');drop()};
+$('#bRel').onclick=()=>releaseAll('released');
+$('#bBulb').onclick=bulb;
+$('#arm').onchange=()=>{if(!$('#arm').checked)releaseAll('released: disarmed');refreshGate()};
+$('#bEng').onclick=()=>readDTC(false);$('#bBcm').onclick=()=>readDTC(true);$('#bVinB').onclick=readVin;
+$('#bRaw').onclick=async()=>{const h=H($('#raw').value);
+ if(!/^(0[1-3679A]|1001|1003|19|22|3E)([0-9A-F]{2})*$/.test(h))return note('Console is read-only. Allowed: services 01-03, 06, 07, 09, 0A, 10 01, 10 03, 19, 22, 3E');
+ const r=h[0]==='0'?await eng(h):await uds(h);
+ $('#dtc').textContent=(r.err?'['+r.err+'] ':'')+hexs(r.b)};
+$('#bApply').onclick=()=>{try{P=validate(JSON.parse($('#prof').value));
+ try{localStorage.setItem('bcmProfile',$('#prof').value)}catch{}
+ render();note('Profile applied')}catch(e){note('Profile error: '+e.message)}};
+$('#bExpP').onclick=()=>dl('vehicle-profile.json',$('#prof').value);
+$('#bExpL').onclick=()=>dl('adapter-log.txt',[...$('#log').children].map(d=>d.textContent).join('\n'));
+addEventListener('keydown',e=>{if(e.key==='Escape')releaseAll('released: Esc key')});
+addEventListener('beforeunload',()=>{if(active.size)releaseAll('released: page closed')});
+setInterval(refreshGate,1000);
+
+let saved='';try{saved=localStorage.getItem('bcmProfile')||''}catch{}
+$('#prof').value=saved||JSON.stringify(DEMO,null,1);
+try{P=validate(JSON.parse($('#prof').value))}catch(e){P=validate(structuredClone(DEMO));$('#prof').value=JSON.stringify(DEMO,null,1)}
+render();
+</script>
+</body>
+</html>
