@@ -1,1 +1,626 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Altroz OBD-II Diagnostic Scanner</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#080d12;
+  --panel:#111b24;
+  --border:#263744;
+  --green:#39e6a0;
+  --text:#eaf3f7;
+  --muted:#91a4b1;
+  --red:#ff6464;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:22px;
+  background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,sans-serif;
+}
+main{max-width:1100px;margin:auto}
+h1{color:var(--green);margin-bottom:5px}
+.sub{color:var(--muted);margin-top:0}
+.panel{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:13px;padding:17px;margin:14px 0;
+}
+button{
+  background:#17382f;color:var(--green);
+  border:1px solid #27634f;border-radius:8px;
+  padding:12px 17px;font-weight:700;
+  cursor:pointer;margin:4px;
+}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.secondary{background:#18232c;color:white;border-color:var(--border)}
+.status{color:var(--muted);margin:10px 0}
+.good{color:var(--green)}
+.bad{color:var(--red)}
+.grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+  gap:12px;
+}
+.metric{
+  padding:15px;background:#0b141b;
+  border:1px solid var(--border);border-radius:10px;
+}
+.metric small{color:var(--muted);display:block}
+.metric strong{font-size:24px;display:block;margin-top:8px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:10px;border-bottom:1px solid var(--border)}
+th{color:var(--green)}
+pre{
+  white-space:pre-wrap;overflow-wrap:anywhere;
+  color:#b6d8c9;font-size:12px;max-height:250px;overflow:auto;
+}
+.note{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>ALTROZ / OBD-II</h1>
+<p class="sub">Tata Altroz 2021 · 1.2 Revotron Petrol · Read-only scanner</p>
+
+<section class="panel">
+  <h3>Bluetooth connection</h3>
+  <div id="status" class="status">Disconnected</div>
+  <button id="connect">Connect ELM327 BLE</button>
+  <button id="disconnect" class="secondary" disabled>Disconnect</button>
+  <p class="note">
+    Use Chrome on localhost. The adapter must expose a supported BLE
+    GATT UART or compatible writable/notification characteristics.
+  </p>
+</section>
+
+<section class="panel">
+  <h3>ECU information</h3>
+  <div class="grid">
+    <div class="metric"><small>Adapter</small><strong id="adapter">--</strong></div>
+    <div class="metric"><small>OBD protocol</small><strong id="protocol">--</strong></div>
+    <div class="metric"><small>VIN</small><strong id="vin" style="font-size:15px">--</strong></div>
+    <div class="metric"><small>Engine warning (MIL)</small><strong id="mil">--</strong></div>
+  </div>
+</section>
+
+<section class="panel">
+  <h3>Live vehicle data</h3>
+  <div class="grid" id="metrics">
+    <div class="metric"><small>Engine RPM</small><strong id="rpm">--</strong></div>
+    <div class="metric"><small>Vehicle speed</small><strong id="speed">--</strong></div>
+    <div class="metric"><small>Coolant temperature</small><strong id="coolant">--</strong></div>
+    <div class="metric"><small>Intake temperature</small><strong id="intake">--</strong></div>
+    <div class="metric"><small>Engine load</small><strong id="load">--</strong></div>
+    <div class="metric"><small>Throttle position</small><strong id="throttle">--</strong></div>
+    <div class="metric"><small>Intake manifold pressure</small><strong id="map">--</strong></div>
+    <div class="metric"><small>Fuel system status</small><strong id="fuel">--</strong></div>
+    <div class="metric"><small>Short fuel trim</small><strong id="stft">--</strong></div>
+    <div class="metric"><small>Long fuel trim</small><strong id="ltft">--</strong></div>
+    <div class="metric"><small>O2 sensor B1S1</small><strong id="o2">--</strong></div>
+    <div class="metric"><small>Control module voltage</small><strong id="voltage">--</strong></div>
+  </div>
+  <p class="note">Unsupported parameters will be reported as unavailable.</p>
+  <button id="live" disabled>Start live monitoring</button>
+  <button id="stop" class="secondary" disabled>Stop monitoring</button>
+</section>
+
+<section class="panel">
+  <h3>Diagnostic scan</h3>
+  <button id="scan" disabled>Run complete read-only scan</button>
+  <p id="scanStatus" class="status">Waiting for connection.</p>
+  <h4>Stored fault codes (Mode 03)</h4>
+  <pre id="stored">Not scanned</pre>
+  <h4>Pending fault codes (Mode 07)</h4>
+  <pre id="pending">Not scanned</pre>
+  <h4>Permanent fault codes (Mode 0A)</h4>
+  <pre id="permanent">Not scanned</pre>
+  <h4>Readiness monitors and MIL (Mode 01)</h4>
+  <pre id="readiness">Not scanned</pre>
+  <h4>Supported parameter list</h4>
+  <pre id="supported">Not scanned</pre>
+</section>
+
+<section class="panel">
+  <h3>Diagnostic communication log</h3>
+  <pre id="log">Waiting for adapter...</pre>
+  <button id="export" class="secondary">Export diagnostic report JSON</button>
+</section>
+</main>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+let device = null;
+let server = null;
+let tx = null;
+let rx = null;
+let notifyBuffer = "";
+let responseWaiter = null;
+let connected = false;
+let liveTimer = null;
+let busy = false;
+let report = {
+  vehicle: "Tata Altroz 2021 1.2 Revotron Petrol",
+  adapter: "ELM327 BLE",
+  scanDate: null,
+  protocol: null,
+  vin: null,
+  values: {},
+  troubleCodes: {},
+  readiness: null,
+  supportedPIDs: [],
+  errors: []
+};
+
+const services = [
+  "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+  "0000fff0-0000-1000-8000-00805f9b34fb",
+  "0000ffe0-0000-1000-8000-00805f9b34fb",
+  "000018f0-0000-1000-8000-00805f9b34fb"
+];
+
+function log(message) {
+  const el = $("log");
+  el.textContent += "\n" + new Date().toLocaleTimeString() + "  " + message;
+  el.scrollTop = el.scrollHeight;
+}
+
+function status(message, good=false) {
+  $("status").textContent = message;
+  $("status").className = "status " + (good ? "good" : "bad");
+}
+
+function setConnected(value) {
+  connected = value;
+  $("connect").disabled = value;
+  $("disconnect").disabled = !value;
+  $("scan").disabled = !value;
+  $("live").disabled = !value;
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function onNotification(event) {
+  const value = new TextDecoder().decode(event.target.value);
+  notifyBuffer += value;
+
+  // ELM327 terminates a command response with >
+  if (notifyBuffer.includes(">") && responseWaiter) {
+    const response = notifyBuffer;
+    notifyBuffer = "";
+    const resolve = responseWaiter;
+    responseWaiter = null;
+    resolve(response);
+  }
+}
+
+async function sendCommand(command, timeout=5000) {
+  if (!tx || !rx) throw new Error("Adapter is not connected.");
+  if (responseWaiter) throw new Error("Another OBD command is running.");
+
+  notifyBuffer = "";
+
+  const promise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (responseWaiter) responseWaiter = null;
+      reject(new Error("No response to " + command));
+    }, timeout);
+
+    responseWaiter = response => {
+      clearTimeout(timer);
+      resolve(response);
+    };
+  });
+
+  const bytes = new TextEncoder().encode(command + "\r");
+
+  // Respect BLE write size limits.
+  const chunkSize = tx.properties.writeWithoutResponse ? 20 : 20;
+
+  if (tx.properties.writeWithoutResponse &&
+      tx.writeValueWithoutResponse) {
+    for (let i=0; i<bytes.length; i+=chunkSize) {
+      await tx.writeValueWithoutResponse(bytes.slice(i,i+chunkSize));
+    }
+  } else if (tx.properties.write && tx.writeValueWithResponse) {
+    for (let i=0; i<bytes.length; i+=chunkSize) {
+      await tx.writeValueWithResponse(bytes.slice(i,i+chunkSize));
+    }
+  } else {
+    throw new Error("BLE characteristic is not writable.");
+  }
+
+  const response = await promise;
+  log("> " + command + "\n" + response.trim());
+  return response;
+}
+
+async function findCharacteristics() {
+  const allServices = await server.getPrimaryServices();
+  let characteristics = [];
+
+  for (const service of allServices) {
+    const chars = await service.getCharacteristics();
+    for (const c of chars) characteristics.push(c);
+  }
+
+  // Nordic UART: TX = writable, RX = notifications.
+  // FFE0/FFF0 adapters commonly expose a writable and a notify characteristic.
+  tx = characteristics.find(c =>
+    c.properties.write || c.properties.writeWithoutResponse
+  );
+
+  rx = characteristics.find(c =>
+    c.properties.notify || c.properties.indicate
+  );
+
+  if (!tx || !rx) {
+    throw new Error(
+      "Could not find compatible BLE write and notify characteristics. " +
+      "This adapter may use a proprietary BLE service or Bluetooth Classic."
+    );
+  }
+
+  log("Write characteristic: " + tx.uuid);
+  log("Notify characteristic: " + rx.uuid);
+
+  if (rx.properties.notify) await rx.startNotifications();
+  else await rx.startNotifications();
+
+  rx.addEventListener("characteristicvaluechanged", onNotification);
+}
+
+async function connect() {
+  try {
+    if (!navigator.bluetooth) {
+      throw new Error("Web Bluetooth unavailable. Use supported Chrome on localhost.");
+    }
+
+    status("Choose your ELM327 BLE adapter...");
+    device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: services
+    });
+
+    $("adapter").textContent = device.name || "ELM327";
+    device.addEventListener("gattserverdisconnected", disconnected);
+
+    status("Connecting to Bluetooth adapter...");
+    server = await device.gatt.connect();
+
+    await findCharacteristics();
+
+    connected = true;
+    setConnected(true);
+    status("BLE connected. Initializing ELM327...", true);
+
+    await initializeAdapter();
+
+    status("ELM327 ready. ECU scan available.", true);
+    $("scanStatus").textContent = "Connected. Ready to scan.";
+  } catch (error) {
+    log("CONNECTION ERROR: " + error.message);
+    status(error.message);
+    setConnected(false);
+  }
+}
+
+function disconnected() {
+  stopLive();
+  tx = null;
+  rx = null;
+  server = null;
+  setConnected(false);
+  status("Disconnected");
+  log("Adapter disconnected.");
+}
+
+async function disconnect() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  disconnected();
+}
+
+async function initializeAdapter() {
+  const commands = [
+    "ATZ",    // Reset adapter
+    "ATE0",   // Echo off
+    "ATL0",   // Linefeeds off
+    "ATS0",   // Spaces off
+    "ATH0",   // Headers off
+    "ATAT1",  // Adaptive timing
+    "ATSP0"   // Automatic protocol detection
+  ];
+
+  for (const command of commands) {
+    try {
+      await sendCommand(command, 8000);
+      await delay(150);
+    } catch (e) {
+      log("Initialization warning: " + e.message);
+    }
+  }
+
+  const protocol = await sendCommand("ATDPN", 8000);
+  report.protocol = protocol.trim();
+  $("protocol").textContent = report.protocol;
+}
+
+function cleanHex(response) {
+  return response.toUpperCase()
+    .replace(/SEARCHING\.\.\./g,"")
+    .replace(/NO DATA/g,"")
+    .replace(/CAN ERROR/g,"")
+    .replace(/UNABLE TO CONNECT/g,"")
+    .replace(/STOPPED/g,"")
+    .replace(/>/g,"")
+    .replace(/[^0-9A-F]/g,"");
+}
+
+async function pid(mode, id, timeout=5000) {
+  const response = await sendCommand(
+    mode.toString(16).padStart(2,"0") +
+    id.toString(16).padStart(2,"0"),
+    timeout
+  );
+  return cleanHex(response);
+}
+
+function findData(response, mode, id) {
+  const target = (mode + 0x40).toString(16).padStart(2,"0") +
+                 id.toString(16).padStart(2,"0");
+  const index = response.indexOf(target);
+  if (index < 0) return null;
+  return response.substring(index + 4);
+}
+
+function byte(data, index=0) {
+  if (!data || data.length < (index+1)*2) return null;
+  return parseInt(data.substring(index*2,index*2+2),16);
+}
+
+function setValue(id, value, unit="") {
+  const display = value === null || value === undefined ||
+                  Number.isNaN(value) ? "N/A" : value + unit;
+  $(id).textContent = display;
+  report.values[id] = display;
+}
+
+function decodeTrim(a) {
+  return a === null ? null : ((a - 128) * 100 / 128).toFixed(1);
+}
+
+async function readPID(id, label, decoder, element) {
+  try {
+    const raw = await pid(1,id);
+    const data = findData(raw,1,id);
+    if (!data) {
+      if(element) setValue(element,null);
+      return null;
+    }
+    const value = decoder(data);
+    if(element) setValue(element,value);
+    report.values[label] = value;
+    return value;
+  } catch(e) {
+    report.errors.push(label + ": " + e.message);
+    if(element) setValue(element,null);
+    return null;
+  }
+}
+
+const definitions = [
+  [0x0C,"RPM",d => {
+    const a=byte(d,0),b=byte(d,1);
+    return a===null||b===null ? null : ((a*256+b)/4).toFixed(0);
+  },"rpm"],
+  [0x0D,"Speed",d=>byte(d,0),"speed"],
+  [0x05,"Coolant",d=>byte(d,0)===null?null:byte(d,0)-40,"coolant"],
+  [0x0F,"Intake",d=>byte(d,0)===null?null:byte(d,0)-40,"intake"],
+  [0x04,"Load",d=>byte(d,0)===null?null:(byte(d,0)*100/255).toFixed(1),"load"],
+  [0x11,"Throttle",d=>byte(d,0)===null?null:(byte(d,0)*100/255).toFixed(1),"throttle"],
+  [0x0B,"MAP",d=>byte(d,0),"map"],
+  [0x06,"STFT",d=>decodeTrim(byte(d,0)),"stft"],
+  [0x07,"LTFT",d=>decodeTrim(byte(d,0)),"ltft"],
+  [0x42,"Voltage",d=>{
+    const a=byte(d,0),b=byte(d,1);
+    return a===null||b===null?null:((a*256+b)/1000).toFixed(2);
+  },"voltage"]
+];
+
+async function readLive() {
+  for (const [id,label,decoder,element] of definitions) {
+    await readPID(id,label,decoder,element);
+    await delay(80);
+  }
+
+  // Fuel system status
+  try {
+    const raw=await pid(1,0x03);
+    const d=findData(raw,1,0x03);
+    const a=byte(d,0);
+    const names={1:"Open loop",2:"Closed loop",4:"Open loop - load",8:"Open loop - fault"};
+    $("fuel").textContent=names[a]||"See ECU response";
+  } catch(e) {$("fuel").textContent="N/A";}
+
+  // Oxygen sensor B1S1, if supported
+  try {
+    const raw=await pid(1,0x14);
+    const d=findData(raw,1,0x14);
+    const a=byte(d,0),b=byte(d,1);
+    $("o2").textContent=a===null||b===null?"N/A":
+      (a/200).toFixed(3)+" V";
+  } catch(e) {$("o2").textContent="N/A";}
+}
+
+async function startLive() {
+  if(liveTimer) return;
+  $("live").disabled=true;
+  $("stop").disabled=false;
+  await readLive();
+  liveTimer=setInterval(async()=>{
+    if(!connected||busy) return;
+    busy=true;
+    try{await readLive();}catch(e){log(e.message);}
+    busy=false;
+  },2500);
+}
+
+function stopLive() {
+  if(liveTimer) clearInterval(liveTimer);
+  liveTimer=null;
+  $("live").disabled=!connected;
+  $("stop").disabled=true;
+}
+
+function decodeDTC(data) {
+  const codes=[];
+  const first={
+    0:"P",1:"P",2:"P",3:"P",
+    4:"C",5:"C",6:"C",7:"C",
+    8:"B",9:"B",10:"B",11:"B",
+    12:"U",13:"U",14:"U",15:"U"
+  };
+
+  for(let i=0;i+4<=data.length;i+=4){
+    const a=parseInt(data.substring(i,i+2),16);
+    const b=parseInt(data.substring(i+2,i+4),16);
+    if(a===0&&b===0) continue;
+    const type=first[(a>>4)&15]||"P";
+    const code=type+
+      ((a>>2)&3).toString()+
+      (a&3).toString(16).toUpperCase()+
+      (b>>4).toString(16).toUpperCase()+
+      (b&15).toString(16).toUpperCase();
+    codes.push(code);
+  }
+  return codes;
+}
+
+async function readCodes(mode) {
+  const response=await sendCommand(
+    mode.toString(16).padStart(2,"0"),8000
+  );
+  const hex=cleanHex(response);
+  const prefix=(mode+0x40).toString(16).padStart(2,"0");
+  const index=hex.indexOf(prefix);
+
+  if(index<0) return [];
+  return decodeDTC(hex.substring(index+2));
+}
+
+async function scan() {
+  if(!connected||busy) return;
+  busy=true;
+  stopLive();
+
+  $("scanStatus").textContent="Scanning ECU. Please wait...";
+  report.scanDate=new Date().toISOString();
+
+  try {
+    // Mode 01 PID 00: supported PID bitmap
+    const support=await pid(1,0x00,8000);
+    const supportedData=findData(support,1,0x00);
+    $("supported").textContent=supportedData||"No supported PID bitmap.";
+    report.supportedPIDs=supportedData?[supportedData]:[];
+
+    // MIL status and readiness
+    const readiness=await pid(1,0x01,8000);
+    const rd=findData(readiness,1,0x01);
+    const a=byte(rd,0);
+    const b=byte(rd,1);
+    if(a!==null){
+      const mil=(a&0x80)!==0;
+      const count=a&0x7F;
+      $("mil").textContent=mil?"ON":"OFF";
+      $("mil").className=mil?"bad":"good";
+      $("readiness").textContent=
+        "MIL: "+(mil?"ON":"OFF")+
+        "\nStored DTC count reported: "+count+
+        "\nRaw readiness bytes: "+rd;
+      report.readiness={mil,storedDTCCount:count,raw:rd};
+    } else {
+      $("readiness").textContent="Readiness data unavailable.";
+    }
+
+    // Stored DTCs
+    const stored=await readCodes(3);
+    $("stored").textContent=stored.length?stored.join("\n"):"No stored DTCs reported.";
+    report.troubleCodes.stored=stored;
+
+    // Pending DTCs
+    const pending=await readCodes(7);
+    $("pending").textContent=pending.length?pending.join("\n"):"No pending DTCs reported.";
+    report.troubleCodes.pending=pending;
+
+    // Permanent DTCs
+    const permanent=await readCodes(10);
+    $("permanent").textContent=permanent.length?permanent.join("\n"):"No permanent DTCs reported.";
+    report.troubleCodes.permanent=permanent;
+
+    // VIN: Mode 09 PID 02
+    try {
+      const vinResponse=await sendCommand("0902",10000);
+      const hex=cleanHex(vinResponse);
+      const index=hex.indexOf("4902");
+      if(index>=0){
+        const payload=hex.substring(index+4);
+        let chars="";
+        for(let i=0;i+2<=payload.length;i+=2){
+          const n=parseInt(payload.substring(i,i+2),16);
+          if(n>=32&&n<=126) chars+=String.fromCharCode(n);
+        }
+        $("vin").textContent=chars||"Unavailable";
+        report.vin=chars||null;
+      }else{
+        $("vin").textContent="Not supported";
+      }
+    }catch(e){$("vin").textContent="Unavailable";}
+
+    // Initial live data snapshot
+    await readLive();
+
+    $("scanStatus").textContent=
+      "Scan completed. Check all results and any unsupported responses.";
+    log("Diagnostic scan completed.");
+  }catch(e){
+    $("scanStatus").textContent="Scan incomplete: "+e.message;
+    report.errors.push(e.message);
+    log("SCAN ERROR: "+e.message);
+  }finally{
+    busy=false;
+  }
+}
+
+function exportReport() {
+  const blob=new Blob([JSON.stringify(report,null,2)],{
+    type:"application/json"
+  });
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="Altroz_OBD_Report_"+new Date().toISOString().slice(0,10)+".json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+$("connect").addEventListener("click",connect);
+$("disconnect").addEventListener("click",disconnect);
+$("scan").addEventListener("click",scan);
+$("live").addEventListener("click",startLive);
+$("stop").addEventListener("click",stopLive);
+$("export").addEventListener("click",exportReport);
+
+if(!window.isSecureContext || !navigator.bluetooth){
+  status("Open this dashboard through localhost in a supported Chrome browser.");
+}
+</script>
+</body>
+</html>
